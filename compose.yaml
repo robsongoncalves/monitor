@@ -1,0 +1,25 @@
+services:
+  monitor-orchestrator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    expose:
+      - "8000"
+    environment:
+      MONITOR_LOG_DIR: /data/processing
+      MONITOR_LOG_LEVEL: ${MONITOR_LOG_LEVEL:-INFO}
+      MONITOR_API_KEY: ${MONITOR_API_KEY:?Defina MONITOR_API_KEY no ambiente do EasyPanel}
+    volumes:
+      - processing_logs:/data/processing
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  processing_logs:
+    name: ${MONITOR_VOLUME_NAME:-monitor_orchestrator_logs}

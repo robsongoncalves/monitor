@@ -1,0 +1,5 @@
+# Override opcional para testes locais. O EasyPanel deve usar somente compose.yaml.
+services:
+  monitor-orchestrator:
+    ports:
+      - "127.0.0.1:8000:8000"
