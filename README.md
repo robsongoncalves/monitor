@@ -11,13 +11,13 @@ Requer Python 3.12+ e uv (ou pip). Na pasta deste projeto:
 ```powershell
 uv sync --python 3.12
 Copy-Item .env.example .env
-uv run uvicorn monitor_orchestrator.main:app --host 127.0.0.1 --port 8000
+uv run uvicorn monitor_orchestrator.main:app --host 127.0.0.1 --port 8050
 ```
 
-- Swagger: http://127.0.0.1:8000/docs
-- ReDoc: http://127.0.0.1:8000/redoc
-- OpenAPI: http://127.0.0.1:8000/openapi.json
-- Saúde: http://127.0.0.1:8000/health
+- Swagger: http://127.0.0.1:8050/docs
+- ReDoc: http://127.0.0.1:8050/redoc
+- OpenAPI: http://127.0.0.1:8050/openapi.json
+- Saúde: http://127.0.0.1:8050/health
 
 Alternativa pip: `python -m pip install -e .`, seguido pelo comando uvicorn acima sem `uv run`.
 Para executar os testes: `uv run pytest`. Para lint: `uv run ruff check .`.
@@ -144,8 +144,8 @@ de serviço e dá acesso ao histórico completo, não representa autorização p
 Os endpoints de documentação e health são públicos. Não há gravação de credenciais em logs.
 
 Para implantação pelo GitHub no EasyPanel/Sabidona, siga [o guia de implantação](docs/easypanel.md).
-O `compose.yaml` faz build pelo Dockerfile e expõe somente a porta interna 8000.
-Configure o domínio/HTTPS no EasyPanel, direcionando para `monitor-orchestrator:8000`.
+O `compose.yaml` faz build pelo Dockerfile e expõe somente a porta interna 8050.
+Configure o domínio/HTTPS no EasyPanel, direcionando para `monitor-orchestrator:8050`.
 No ambiente do serviço, preencha `MONITOR_API_KEY`; ela é obrigatória no Compose.
 
 Para testar o container localmente, preencha a chave no `.env` e execute:
@@ -154,7 +154,7 @@ Para testar o container localmente, preencha a chave no `.env` e execute:
 docker compose -f compose.yaml -f compose.local.yaml up --build -d
 ```
 
-O override local publica `127.0.0.1:8000`. Não use esse override no EasyPanel.
+O override local publica `127.0.0.1:8050`. Não use esse override no EasyPanel.
 O healthcheck da imagem consulta `/health`; o serviço usa UID/GID 10001 e um worker.
 As dependências de execução são instaladas com versões e hashes de `requirements.lock`,
 exportado de `uv.lock`. Para atualizar após alterar as dependências:

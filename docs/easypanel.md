@@ -12,7 +12,7 @@ Use a origem Git com estes valores:
 | Build Path | `/` |
 | Docker Compose File | `compose.yaml` |
 | Serviço interno para domínio | `monitor-orchestrator` |
-| Porta do container | `8000` |
+| Porta do container | `8050` |
 | Protocolo interno | HTTP |
 
 Se o repositório for privado, autorize a integração GitHub ou adicione a deploy key
@@ -43,7 +43,7 @@ Não há `container_name` nem porta publicada no host para evitar conflitos na S
 ## Domínio, Swagger e n8n
 
 Adicione um domínio pelo EasyPanel e escolha o serviço interno `monitor-orchestrator`,
-porta `8000`, protocolo HTTP. O HTTPS externo fica a cargo do painel.
+porta `8050`, protocolo HTTP. O HTTPS externo fica a cargo do painel.
 Use a URL efetivamente gerada pelo EasyPanel:
 
 - `<URL_DO_MONITOR>/health`: deve retornar `{"status":"ok"}`.
