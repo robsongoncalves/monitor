@@ -131,6 +131,33 @@ O workflow atual de notificações ainda precisará suportar o tipo `status` e m
 processamento, pois hoje modifica o conteúdo de mensagens concluídas. Este projeto não altera
 o n8n nem o banco existente.
 
+## Teste de cinco minutos pelo Swagger
+
+Abra `/docs`, clique em **Authorize** e informe MONITOR_API_KEY. Em **Demonstração**,
+execute `POST /demo/process` com:
+
+```json
+{"chat_id": "chat-teste", "user_id": "user-teste", "message_id": "message-teste"}
+```
+
+A resposta HTTP 202 é imediata e retorna um novo request_id, progress_path e events_path.
+O teste grava o início imediatamente, uma atualização aos minutos 1, 2, 3, 4 e a conclusão
+ao minuto 5. Todos os eventos têm `metadata.is_test=true`. Nenhum serviço externo é chamado.
+
+Em outra aba de `/docs`, autorize novamente se necessário e use:
+
+- GET `/requests/{request_id}/progress`: estado e última mensagem; execute novamente para atualizar.
+- GET `/chats/{chat_id}/events`: histórico; filtre pelo request_id retornado para ver só esse teste.
+
+Os links da resposta são caminhos de API: abrir direto na barra do navegador não envia
+X-API-Key. Consulte pelo Swagger ou por um cliente HTTP autenticado. Não coloque a chave na URL.
+Não há atualização automática da aba: clique em Execute a cada consulta.
+
+O processamento roda em segundo plano, mantendo as consultas disponíveis. A tarefa é local
+ao processo: um encerramento normal registra cancelamento; uma queda abrupta pode deixar
+o último estado como running. O teste não é retomado após reiniciar o container. O histórico
+já gravado permanece no volume. Não use esta rota como executor de tarefas de produção.
+
 ## Configuração e implantação
 
 | Variável | Padrão | Finalidade |

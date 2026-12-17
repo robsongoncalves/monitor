@@ -76,3 +76,27 @@ class Acknowledgement(BaseModel):
     model_config = ConfigDict(extra="forbid")
     consumer_id: Identifier
     cursor: int = Field(ge=0)
+
+
+class DemoInput(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [
+                {"chat_id": "chat-teste", "user_id": "user-teste", "message_id": "message-teste"}
+            ]
+        },
+    )
+    chat_id: Identifier
+    user_id: Identifier
+    message_id: Identifier
+
+
+class DemoStarted(BaseModel):
+    request_id: str
+    chat_id: str
+    state: State = State.RUNNING
+    duration_seconds: int = 300
+    interval_seconds: int = 60
+    progress_path: str
+    events_path: str

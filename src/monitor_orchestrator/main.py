@@ -12,15 +12,30 @@ from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyHeader
 
 from .config import Settings
-from .models import Acknowledgement, EventInput, EventPage, ProgressEvent, RequestProgress
+from .demo import DemoRunner
+from .models import (
+    Acknowledgement,
+    DemoInput,
+    DemoStarted,
+    EventInput,
+    EventPage,
+    ProgressEvent,
+    RequestProgress,
+)
 from .storage import FileEventStore, StorageCorruptionError
 
 log = structlog.get_logger()
 
 
-def create_app(settings: Settings | None = None, store: FileEventStore | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    store: FileEventStore | None = None,
+    *,
+    demo_interval_seconds: float = 60,
+) -> FastAPI:
     settings = settings or Settings()
     store = store or FileEventStore(settings.log_dir)
+    demo = DemoRunner(store, interval_seconds=demo_interval_seconds)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -34,7 +49,10 @@ def create_app(settings: Settings | None = None, store: FileEventStore | None = 
             logger_factory=structlog.stdlib.LoggerFactory(),
         )
         log.info("monitor_started")
-        yield
+        try:
+            yield
+        finally:
+            await demo.shutdown()
 
     app = FastAPI(
         title="Monitor Orchestrator",
@@ -44,6 +62,7 @@ def create_app(settings: Settings | None = None, store: FileEventStore | None = 
         swagger_ui_parameters={"persistAuthorization": True},
     )
     app.state.store = store
+    app.state.demo = demo
     key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
     def authenticate(key: Annotated[str | None, Depends(key_header)]):
@@ -84,6 +103,22 @@ def create_app(settings: Settings | None = None, store: FileEventStore | None = 
     def append_event(event: EventInput):
         """Alternativa HTTP à gravação direta pelo SDK."""
         return store.append(event)
+
+    @app.post(
+        "/demo/process",
+        response_model=DemoStarted,
+        status_code=202,
+        tags=["Demonstração"],
+        dependencies=protected,
+    )
+    async def demo_process(body: DemoInput):
+        """Inicia teste de 5 minutos e retorna imediatamente.
+
+        Registra um evento inicial e mais um a cada 60 segundos (o quinto encerra o teste).
+        Consulte progress_path ou events_path em outra aba do Swagger, com X-API-Key.
+        A tarefa roda neste processo e é cancelada em shutdown; não é uma fila durável.
+        """
+        return await demo.start(body)
 
     @app.get("/progress-events", response_model=EventPage, tags=["Eventos"], dependencies=protected)
     def progress_events(
