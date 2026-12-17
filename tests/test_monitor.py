@@ -1,9 +1,8 @@
-import json
 from concurrent.futures import ProcessPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
-from pydantic import SecretStr, ValidationError
+from pydantic import ValidationError
 
 from monitor_orchestrator import FileEventStore, ProcessingLogger
 from monitor_orchestrator.config import Settings
@@ -107,14 +106,13 @@ def test_step_records_failure_without_exposing_exception(tmp_path):
     assert "segredo" not in events[-1].model_dump_json()
 
 
-def test_api_swagger_auth_read_ingest_and_ack(tmp_path):
-    settings = Settings(log_dir=tmp_path, api_key=SecretStr("test-key"))
+def test_api_swagger_read_ingest_and_ack_without_authentication(tmp_path):
+    settings = Settings(log_dir=tmp_path)
     with TestClient(create_app(settings)) as client:
         assert client.get("/health").status_code == 200
         assert client.get("/docs").status_code == 200
-        assert "X-API-Key" in json.dumps(client.get("/openapi.json").json())
-        assert client.get("/progress-events").status_code == 401
-        client.headers["X-API-Key"] = "test-key"
+        assert "securitySchemes" not in client.get("/openapi.json").json()["components"]
+        assert client.get("/progress-events").status_code == 200
         body = EventInput(
             chat_id="chat-1",
             request_id="request-1",

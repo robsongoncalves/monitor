@@ -4,11 +4,10 @@ services:
       context: .
       dockerfile: Dockerfile
     expose:
-      - "8050"
+      - "8010"
     environment:
       MONITOR_LOG_DIR: /data/processing
       MONITOR_LOG_LEVEL: ${MONITOR_LOG_LEVEL:-INFO}
-      MONITOR_API_KEY: ${MONITOR_API_KEY:?Defina MONITOR_API_KEY no ambiente do EasyPanel}
     volumes:
       - processing_logs:/data/processing
     restart: unless-stopped

@@ -1,7 +1,6 @@
 import time
 
 from fastapi.testclient import TestClient
-from pydantic import SecretStr
 
 from monitor_orchestrator.config import Settings
 from monitor_orchestrator.main import create_app
@@ -9,11 +8,9 @@ from monitor_orchestrator.storage import FileEventStore
 
 
 def test_demo_returns_before_completion_and_allows_polling(tmp_path):
-    settings = Settings(log_dir=tmp_path, api_key=SecretStr("test-key"))
+    settings = Settings(log_dir=tmp_path)
     with TestClient(create_app(settings, demo_interval_seconds=0.03)) as client:
         body = {"chat_id": "chat-test", "user_id": "user-test", "message_id": "message-test"}
-        assert client.post("/demo/process", json=body).status_code == 401
-        client.headers["X-API-Key"] = "test-key"
         result = client.post("/demo/process", json=body)
         assert result.status_code == 202
         started = result.json()

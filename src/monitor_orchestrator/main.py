@@ -1,15 +1,12 @@
 """API REST de ingestão e leitura do acompanhamento em arquivos."""
 
 import logging
-import secrets
 from contextlib import asynccontextmanager
-from typing import Annotated
 
 import portalocker
 import structlog
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
-from fastapi.security import APIKeyHeader
 
 from .config import Settings
 from .demo import DemoRunner
@@ -59,18 +56,9 @@ def create_app(
         version="0.1.0",
         lifespan=lifespan,
         description="Acompanhamento persistido em arquivos JSON Lines por chat.",
-        swagger_ui_parameters={"persistAuthorization": True},
     )
     app.state.store = store
     app.state.demo = demo
-    key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
-
-    def authenticate(key: Annotated[str | None, Depends(key_header)]):
-        expected = settings.api_key.get_secret_value()
-        if expected and (not key or not secrets.compare_digest(key.encode(), expected.encode())):
-            raise HTTPException(status_code=401, detail="Chave de API inválida")
-
-    protected = [Depends(authenticate)]
 
     @app.exception_handler(ValueError)
     async def invalid_value(request: Request, exc: ValueError):
@@ -98,7 +86,6 @@ def create_app(
         response_model=ProgressEvent,
         status_code=201,
         tags=["Eventos"],
-        dependencies=protected,
     )
     def append_event(event: EventInput):
         """Alternativa HTTP à gravação direta pelo SDK."""
@@ -109,18 +96,17 @@ def create_app(
         response_model=DemoStarted,
         status_code=202,
         tags=["Demonstração"],
-        dependencies=protected,
     )
     async def demo_process(body: DemoInput):
         """Inicia teste de 5 minutos e retorna imediatamente.
 
         Registra um evento inicial e mais um a cada 60 segundos (o quinto encerra o teste).
-        Consulte progress_path ou events_path em outra aba do Swagger, com X-API-Key.
+        Consulte progress_path ou events_path em outra aba do navegador ou do Swagger.
         A tarefa roda neste processo e é cancelada em shutdown; não é uma fila durável.
         """
         return await demo.start(body)
 
-    @app.get("/progress-events", response_model=EventPage, tags=["Eventos"], dependencies=protected)
+    @app.get("/progress-events", response_model=EventPage, tags=["Eventos"])
     def progress_events(
         after: int | None = Query(None, ge=0),
         limit: int = Query(100, ge=1, le=1000),
@@ -134,7 +120,7 @@ def create_app(
         )
         return store.read_events(after=cursor, limit=limit)
 
-    @app.post("/progress-events/ack", tags=["Consumo"], dependencies=protected)
+    @app.post("/progress-events/ack", tags=["Consumo"])
     def acknowledge(body: Acknowledgement):
         """Confirmação cumulativa: confirma TODOS os eventos até o cursor informado."""
         return {
@@ -142,13 +128,11 @@ def create_app(
             "cursor": store.acknowledge(body.consumer_id, body.cursor),
         }
 
-    @app.get("/consumers/{consumer_id}", tags=["Consumo"], dependencies=protected)
+    @app.get("/consumers/{consumer_id}", tags=["Consumo"])
     def consumer(consumer_id: str):
         return {"consumer_id": consumer_id, "cursor": store.consumer_cursor(consumer_id)}
 
-    @app.get(
-        "/chats/{chat_id}/events", response_model=EventPage, tags=["Chats"], dependencies=protected
-    )
+    @app.get("/chats/{chat_id}/events", response_model=EventPage, tags=["Chats"])
     def chat_events(
         chat_id: str,
         after: int = Query(0, ge=0),
@@ -161,7 +145,6 @@ def create_app(
         "/requests/{request_id}/progress",
         response_model=RequestProgress,
         tags=["Processamentos"],
-        dependencies=protected,
     )
     def request_progress(request_id: str):
         progress = store.request_progress(request_id)
