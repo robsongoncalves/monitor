@@ -130,26 +130,6 @@ consultar; não é preciso usar o Swagger para os GETs.
 A demonstração roda na API: shutdown normal registra cancelamento; queda abrupta pode deixar
 running. Ela não é retomada após reiniciar; os eventos já gravados permanecem.
 
-## Consumo pelo novo workflow n8n
-
-1. GET `/progress-events?consumer_id=n8n&limit=100` pela URL do túnel na Sabidona.
-2. Grave os eventos na fila PostgreSQL com event_id como chave única
-   (`INSERT ... ON CONFLICT DO NOTHING`).
-3. Depois de TODOS os eventos da página persistirem, POST `/progress-events/ack`:
-
-```json
-{"consumer_id": "n8n", "cursor": 100}
-```
-
-Use next_cursor retornado, não o tamanho da página. has_more indica outra página.
-GET não confirma entrega; after explícito permite replay. Se a gravação falhar, não confirme:
-o próximo ciclo relê os eventos e a chave única evita duplicação. O ack significa "copiado
-para a fila PostgreSQL", não "entregue ao Open WebUI".
-Use uma execução ativa por consumer_id: não há claim para consumidores paralelos, e acks
-fora de ordem podem pular pendências. POST /events não é idempotente; repeti-lo gera outro evento.
-O entregador existente precisa suportar status e mensagens em processamento. Este projeto
-não altera fluxos n8n nem o banco existente.
-
 ## Configuração e persistência
 
 MONITOR_LOG_DIR define o diretório dos eventos; padrão da API: `./data/processing`.
