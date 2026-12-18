@@ -10,6 +10,10 @@ n8n na Sabidona via túnel SSH. Não há chave de API nem autenticação nas rot
 Qualquer cliente que alcançar essa porta pode ler/gravar eventos; mantenha acesso restrito
 à rede do serviço/túnel, sem publicar a API na Internet.
 
+## Arquitetura
+
+![Arquitetura do Monitor: aplicação monitorada com SDK, arquivos de eventos, API na porta 8010, fluxos n8n, PostgreSQL e Open WebUI](docs/images/arquitetura-monitor.png)
+
 ## Executar no Santos Dumont
 
 Consulte [o guia de implantação](docs/santos-dumont.md). No login com acesso ao GitHub:
