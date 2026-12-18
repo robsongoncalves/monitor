@@ -156,6 +156,45 @@ Em funções async, execute as chamadas do SDK com `await asyncio.to_thread(...)
 bloquear o event loop. Falhas de escrita são propagadas: a aplicação decide como tratá-las.
 O exemplo executável está em [examples/application_integration.py](examples/application_integration.py).
 
+### Contexto por requisição: acesso sem passar o objeto
+
+Use `request_context` dentro da rota para criar uma instância por execução. Em outros módulos,
+importe `monitor` e chame seus métodos sem acrescentar parâmetros às funções:
+
+```python
+from monitor import monitor, request_context
+
+# Dentro da rota, com os IDs recebidos na requisição:
+with request_context(chat_id=chat_id, user_id=user_id, message_id=message_id,
+                     log_dir=os.environ["MONITOR_LOG_DIR"]):
+    monitor.start("Processamento iniciado")
+    try:
+        resultado = MinhaClasse().executar()  # A classe também importa monitor.
+    except Exception:
+        monitor.fail("Não foi possível concluir o processamento")
+        raise
+    else:
+        monitor.complete("Processamento concluído")
+```
+
+O SDK usa `ContextVar`: o acesso importado resolve a instância da execução atual em cada
+chamada. `get_current_monitor()` retorna essa instância explicitamente, quando necessário.
+Fora do contexto, chamar os métodos gera `RuntimeError`. O bloco restaura o contexto anterior
+mesmo com erro; não emite eventos nem encerra a execução automaticamente.
+
+Crie o contexto dentro do corpo da rota, inclusive em rotas FastAPI síncronas (`def`), e
+aguarde todas as tarefas antes de encerrá-lo. `asyncio.create_task` herda o contexto e
+`asyncio.to_thread` o propaga; em rotas async, use `await asyncio.to_thread(monitor.progress, ... )`
+para gravações não bloquearem o event loop. Este SDK não fornece métodos `aprogress` etc.
+Threads manuais exigem `contextvars.copy_context().run`; cada submissão precisa de sua própria
+cópia. Filas, outros processos e serviços precisam receber os IDs e abrir outro contexto.
+Não guarde a instância atual em atributos de serviços globais nem deixe tarefas em background
+usarem uma execução já encerrada. Falhas de gravação continuam sendo propagadas ao chamador.
+
+Veja o [exemplo prático da rota generate_answer do Orchestrator](examples/orchestrator_context/README.md):
+rota com chat_id/user_id/message_id e uma classe separada que registra eventos sem receber o monitor.
+O SDK permanece genérico e o uso direto de `ProcessingLogger` continua funcionando.
+
 ### API REST: aplicações sem diretório compartilhado
 
 Não precisa instalar o SDK. Envie os mesmos IDs em todos os eventos de uma execução.
