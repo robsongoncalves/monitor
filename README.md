@@ -24,15 +24,15 @@ No compute node já alocado:
 
 ```bash
 cd /prj/pcmrnbio2/sabia.pcmrnbio2/github/monitor-orchestrator
-bash deploy_sdumont.sh --no-pull
+bash deploy_sdumont.sh --no-pull --port 8010
 ```
 
 Os scripts detectam Python >=3.12, aceitam `PYTHON_BIN=/caminho/python3`, criam uma venv
 por arquitetura/versão e verificam dependências. Não reutilizam a venv do Orchestrator.
 
 ```bash
-bash deploy_sdumont.sh --status
-bash deploy_sdumont.sh --stop
+bash deploy_sdumont.sh --status --port 8010
+bash deploy_sdumont.sh --stop --port 8010
 # Alternativa em foreground dentro da alocação:
 bash scripts/sdumont/start_monitor.sh
 ```

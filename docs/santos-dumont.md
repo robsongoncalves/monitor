@@ -28,7 +28,7 @@ O pull é fast-forward e recusa alterações locais rastreadas; não faz reset n
 
 ```bash
 cd /prj/pcmrnbio2/sabia.pcmrnbio2/github/monitor-orchestrator
-bash deploy_sdumont.sh --no-pull
+bash deploy_sdumont.sh --no-pull --port 8010
 ```
 
 Prepara a venv, verifica dependências, reinicia somente o monitor gerenciado neste node/porta e
@@ -49,7 +49,7 @@ Escolha explícita de Python, se necessária:
 
 ```bash
 module load python3/3.13.11_arm64
-PYTHON_BIN="$(command -v python3)" bash deploy_sdumont.sh --no-pull
+PYTHON_BIN="$(command -v python3)" bash deploy_sdumont.sh --no-pull --port 8010
 ```
 
 Use esse módulo somente se compatível com o node atual. Os scripts tentam Python local
@@ -81,7 +81,7 @@ python3 -m pip download --only-binary=:all: --require-hashes \
   -r requirements.lock -d /caminho/wheelhouse
 
 # No compute node:
-WHEELHOUSE=/caminho/wheelhouse bash deploy_sdumont.sh --no-pull
+WHEELHOUSE=/caminho/wheelhouse bash deploy_sdumont.sh --no-pull --port 8010
 ```
 
 Não use wheels x86_64 em GH200 ARM64. Atualizar Git no login não prepara dependências de outra
@@ -91,11 +91,11 @@ implementação e versão do Python alvo no pip; não use a plataforma do login 
 ## 3. Consultar e parar
 
 ```bash
-bash deploy_sdumont.sh --status
+bash deploy_sdumont.sh --status --port 8010
 curl http://127.0.0.1:8010/health
 tail -f logs/monitor_$(hostname -s)_8010.out
 tail -f logs/monitor_$(hostname -s)_8010.err
-bash deploy_sdumont.sh --stop
+bash deploy_sdumont.sh --stop --port 8010
 ```
 
 PID e logs incluem hostname/porta para distinguir nodes com filesystem compartilhado.
@@ -152,3 +152,7 @@ se API e Orchestrator não compartilharem os arquivos. O novo workflow n8n copia
 para a fila PostgreSQL e confirma o cursor após persistir a página inteira.
 
 Scripts validados localmente em Linux; ainda não executados no Santos Dumont.
+
+A opcao `--port 8010` (ou `--port=8010`) tem prioridade sobre APP_PORT.
+Sem a opcao, usa APP_PORT ou o padrao 8010. Informe a mesma porta ao iniciar, consultar status e parar.
+O script `scripts/sdumont/start_monitor.sh` tambem aceita `--port`.

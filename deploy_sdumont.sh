@@ -8,19 +8,24 @@ source "$SCRIPT_DIR/scripts/sdumont/common.sh"
 PROJECT_ROOT="${PROJECT_ROOT:-$SCRIPT_DIR}"
 mode=deploy
 skip_pull=0
-for arg in "$@"; do
-  case "$arg" in
+while (( $# )); do
+  case "$1" in
+    --port)
+      [[ $# -ge 2 ]] || { echo 'Erro: --port exige um numero.' >&2; exit 1; }
+      APP_PORT="$2"; shift ;;
+    --port=*) APP_PORT="${1#*=}" ;;
     --no-pull) skip_pull=1 ;;
     --update-only) mode=update ;;
     --stop) mode=stop ;;
     --status) mode=status ;;
     -h|--help)
-      echo 'Uso: deploy_sdumont.sh [--update-only|--no-pull|--stop|--status]'
+      echo 'Uso: deploy_sdumont.sh [--update-only|--no-pull|--stop|--status] [--port 8010]'
       echo 'No login: --update-only. No node alocado: --no-pull.'
       echo 'PYTHON_BIN seleciona o Python; APP_PORT=8010 e APP_HOST=0.0.0.0 por padrao.'
       exit 0 ;;
-    *) echo "Argumento desconhecido: $arg" >&2; exit 1 ;;
+    *) echo "Argumento desconhecido: $1" >&2; exit 1 ;;
   esac
+  shift
 done
 configure_paths
 configure_process_files

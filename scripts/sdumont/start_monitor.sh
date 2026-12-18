@@ -5,16 +5,22 @@ set -Eeuo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/common.sh"
 
 INSTALL_ONLY=0
-case "${1:-}" in
+while (( $# )); do
+case "$1" in
+  --port)
+    [[ $# -ge 2 ]] || { echo 'Erro: --port exige um numero.' >&2; exit 1; }
+    APP_PORT="$2"; shift ;;
+  --port=*) APP_PORT="${1#*=}" ;;
   --install-only) INSTALL_ONLY=1 ;;
   -h|--help)
-    echo 'Uso: start_monitor.sh [--install-only]'
+    echo 'Uso: start_monitor.sh [--install-only] [--port 8010]'
     echo 'Variaveis: PYTHON_BIN, VENV_DIR, APP_HOST, APP_PORT, MONITOR_LOG_DIR,'
     echo '           INSTALL_DEPS=auto|1|0, WHEELHOUSE=/diretorio/wheels'
     exit 0 ;;
-  '') ;;
   *) echo "Argumento desconhecido: $1" >&2; exit 1 ;;
 esac
+shift
+done
 configure_paths
 resolve_python
 cd "$PROJECT_ROOT"
