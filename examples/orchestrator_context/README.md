@@ -71,3 +71,31 @@ gravações por `asyncio.to_thread` e aguarde todas as tarefas antes de complete
 propagação automática para threads manuais, processos, filas ou outros serviços.
 Falhas de armazenamento são propagadas, inclusive no registro de fail: decida na aplicação
 como tratá-las se o acompanhamento precisar ser opcional.
+
+## Trecho completo da rota enviada
+
+[generate_answer_instrumented.py.txt](generate_answer_instrumented.py.txt) contém a rota
+completa enviada pelo usuário, com contexto e eventos acrescentados. É um trecho para incorporar
+ao módulo real, não um servidor independente: depende dos imports, RAGRequest, helpers,
+constantes e app.state já existentes no Orchestrator. A extensão .txt evita tratá-lo como
+um módulo executável isolado. A sintaxe Python foi validada.
+
+Antes de usar, acrescente ao RAGRequest real estes campos:
+
+```python
+from monitor.models import Identifier
+
+# Dentro de class RAGRequest(BaseModel):
+chat_id: Identifier
+user_id: Identifier
+message_id: Identifier
+request_id: Identifier | None = None
+```
+
+O trecho mantém os dois caminhos de recuperação, anexos, métricas, retorno e gravação JSON.
+Os novos IDs são excluídos de llm_config. A instância é criada apenas na rota; classes internas
+podem importar monitor, como mostrado em tasks.py. O contexto não passa pela assinatura.
+O tratamento de erros e a política de falha de armazenamento do código original continuam
+precisando de revisão da aplicação: um erro ao gravar fail pode substituir a exceção original.
+O corpo HTTP de erro original foi preservado; sua revisão de exposição de detalhes é separada.
+Não execute este trecho como substituto do servidor inteiro nem o copie antes de atualizar os clientes.

@@ -1,0 +1,139 @@
+# TRECHO DE INTEGRACAO: substitua somente a rota no modulo real apos atualizar RAGRequest.
+# Mantem os imports, helpers, constantes e app.state ja existentes no Orchestrator.
+# Acrescente este import ao modulo:
+from monitor import monitor, request_context
+
+@app.post("/generate_answer/", tags=["rag"])
+def generate_answer(request: RAGRequest):
+    with request_context(
+        chat_id=request.chat_id,
+        user_id=request.user_id,
+        message_id=request.message_id,
+        request_id=request.request_id,
+        log_dir=os.environ["MONITOR_LOG_DIR"],
+    ):
+        start_total = time.perf_counter()
+        timers = {}
+
+        logger.info(f"Recebida nova requisição para o modelo '{request.model}'")
+        monitor.start("Pergunta recebida", application="orchestrator")
+        try:
+            retrieval_query = request.retrieval_query or request.user_query
+            rag_debug = {}
+
+            monitor.progress("context_retrieval", "Buscando documentos relevantes")
+            # Etapa 1: Contexto (usando o retorno triplo que criamos antes)
+            try:
+                if request.attached_context and not request.retrieval_query:
+                    context, documents, context_timers, rag_debug = app.state.vector_db_logic.retrieve_qdrant_context_multi(
+                        qdrant_client=app.state.qdrant_client,
+                        primary_query=request.user_query,
+                        attached_context=request.attached_context,
+                        collection_name=request.collection_name,
+                        top_k=request.top_k,
+                        cutoff=request.cutoff,
+                        verbose=request.verbose,
+                        max_attached_query_chars=MAX_ATTACHED_CONTEXT_RETRIEVAL_CHARS,
+                    )
+                else:
+                    context, documents, context_timers = app.state.vector_db_logic.retrieve_qdrant_context(
+                        qdrant_client=app.state.qdrant_client,
+                        user_query=retrieval_query,
+                        collection_name=request.collection_name,
+                        top_k=request.top_k,
+                        cutoff=request.cutoff,
+                        verbose=request.verbose
+                    )
+                    rag_debug = {
+                        "strategy": "single",
+                        "queries": [{"label": "retrieval_query", "query": retrieval_query}],
+                    }
+            except Exception as e:
+                raise RuntimeError(
+                    "Falha na etapa context_retrieval. Verifique os serviços: "
+                    f"QUERY_ENCODER_URL={QUERY_ENCODER_URL}, "
+                    f"CROSS_ENCODER_URL={CROSS_ENCODER_URL}, "
+                    f"QDRANT={QDRANT_HOST}:{QDRANT_PORT}. Erro original: {e}"
+                ) from e
+            timers["context_retrieval"] = context_timers
+
+            monitor.progress("build_prompt", "Preparando a pergunta com o contexto")
+            # Etapa 2: Build Prompt
+            start_build = time.perf_counter()
+            enriched_prompt = _build_prompt_with_context(
+                request.user_query,
+                context,
+                request.prompt_template,
+                request.attached_context
+            )
+            timers["build_prompt_seconds"] = round(time.perf_counter() - start_build, 4)
+
+            monitor.progress("llm_create", "Preparando o modelo")
+            # Etapa 3: Invoke LLM (Agora pegando tokens)
+            llm_config = request.model_dump(
+                exclude={"chat_id", "user_id", "message_id", "request_id"}
+            )
+            try:
+                llm, llm_info = _create_llm(llm_config)
+            except Exception as e:
+                raise RuntimeError(
+                    f"Falha na etapa llm_create. Configuração: server={request.server}, "
+                    f"model={request.model}, VLLM_URL={VLLM_URL}, port={request.port}. "
+                    f"Erro original: {e}"
+                ) from e
+            
+            monitor.progress("llm_invoke", "Gerando a resposta")
+            start_invoke = time.perf_counter()
+            try:
+                final_response, token_usage = _invoke_model(llm, enriched_prompt)
+            except Exception as e:
+                raise RuntimeError(
+                    f"Falha na etapa llm_invoke. Destino LLM: {llm_info}. "
+                    f"Erro original: {e}"
+                ) from e
+            timers["llm_invoke_seconds"] = round(time.perf_counter() - start_invoke, 4)
+
+            monitor.progress("prepare_response", "Preparando a resposta final")
+            # Etapa 4: Preparar a resposta final
+            execution_time_total = time.perf_counter() - start_total
+            
+            output_data = {
+                "question": request.user_query,
+                "attached_context": [
+                    attachment.model_dump(mode="json", exclude_none=True)
+                    for attachment in request.attached_context
+                ],
+                "retrieval_query": retrieval_query,
+                "context": context,
+                "response": final_response,
+                "documents": documents,
+                "rag_debug": rag_debug,
+                "token_usage": token_usage, # <--- Novo campo aqui
+                "timers": timers,
+                "execution_time_total_seconds": round(execution_time_total, 4)
+            }
+
+            monitor.progress("save_response", "Registrando a resposta")
+            # --- Geração do arquivo JSON ---
+            try:
+                # Cria a pasta 'responses_json' se não existir
+                os.makedirs("responses_json", exist_ok=True)
+                
+                # Gera nome único com timestamp
+                timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+                json_filename = f"responses_json/resp_{timestamp}.json"
+                
+                with open(json_filename, "w", encoding="utf-8") as f:
+                    json.dump(output_data, f, ensure_ascii=False, indent=4)
+                
+                logger.info(f"Arquivo JSON de resposta gerado: {json_filename}")
+            except Exception as e:
+                logger.error(f"Erro ao salvar arquivo JSON de resposta: {e}")
+
+            monitor.complete("Resposta concluída")
+            return output_data
+        
+        except Exception as e:
+            monitor.fail("Não foi possível gerar a resposta")
+            logger.error(f"Erro interno: {e}", exc_info=True)
+            raise HTTPException(status_code=500, detail=str(e))
