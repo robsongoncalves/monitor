@@ -20,7 +20,7 @@ cd monitor-orchestrator
 bash deploy_sdumont.sh --update-only
 ```
 
-O caminho segue a convenção do Orchestrator. Use outro diretório se necessário; PROJECT_ROOT
+O caminho segue a convenção de projetos no cluster. Use outro diretório se necessário; PROJECT_ROOT
 é inferido pelo repositório. Atualizações futuras: apenas `bash deploy_sdumont.sh --update-only`.
 O pull é fast-forward e recusa alterações locais rastreadas; não faz reset nem apaga arquivos.
 
@@ -33,7 +33,7 @@ bash deploy_sdumont.sh --no-pull --port 8010
 
 Prepara a venv, verifica dependências, reinicia somente o monitor gerenciado neste node/porta e
 aguarda o healthcheck. Valida comando, porta e diretório do PID antes de SIGTERM.
-Não para o Orchestrator ou outros serviços. Para instalar sem iniciar:
+Não para outros serviços. Para instalar sem iniciar:
 
 ```bash
 bash scripts/sdumont/start_monitor.sh --install-only
@@ -146,10 +146,10 @@ Pela base URL do túnel, abra `/docs`. POST `/demo/process` recebe chat_id, user
 Consulte `/requests/<request_id>/progress` e `/chats/<chat_id>/events` em outra aba.
 Para acessar no seu computador, use também seu túnel local de acesso à Sabidona.
 
-Instale o SDK no ambiente do Orchestrator e use o mesmo caminho absoluto MONITOR_LOG_DIR.
+Instale o SDK no ambiente da aplicação produtora e passe o diretório compartilhado como log_dir.
+Consulte a seção de integração do README para exemplos e mapeamento dos identificadores.
 Valide os locks no filesystem real antes de escrever entre nodes. POST /events é alternativa
-se API e Orchestrator não compartilharem os arquivos. O novo workflow n8n copia eventos
-para a fila PostgreSQL e confirma o cursor após persistir a página inteira.
+se a aplicação e a API do monitor não compartilharem os arquivos.
 
 Scripts validados localmente em Linux; ainda não executados no Santos Dumont.
 

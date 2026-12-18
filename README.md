@@ -1,6 +1,7 @@
-# Monitor Orchestrator
+# Monitor de processamentos
 
-API REST FastAPI e SDK para acompanhar o Orchestrator. Cada chat possui um arquivo
+API REST FastAPI e SDK Python para acompanhar processamentos de qualquer aplicação,
+como APIs, tarefas em lote, importadores ou o Orchestrator. Cada contexto possui um arquivo
 `<chat_id>.log` UTF-8 em JSON Lines; cada processamento tem seu próprio `request_id`.
 As rotas leem esses arquivos para devolver estado e histórico.
 
@@ -28,7 +29,7 @@ bash deploy_sdumont.sh --no-pull --port 8010
 ```
 
 Os scripts detectam Python >=3.12, aceitam `PYTHON_BIN=/caminho/python3`, criam uma venv
-por arquitetura/versão e verificam dependências. Não reutilizam a venv do Orchestrator.
+por arquitetura/versão e verificam dependências. O monitor tem seu próprio ambiente Python.
 
 ```bash
 bash deploy_sdumont.sh --status --port 8010
@@ -47,45 +48,126 @@ uv run uvicorn monitor_orchestrator.main:app --host 127.0.0.1 --port 8010
 Swagger: `/docs`; ReDoc: `/redoc`; OpenAPI: `/openapi.json`; saúde: `/health`.
 Testes: `uv run python -m pytest`. Lint: `uv run ruff check .`.
 
-## SDK para o Orchestrator
+## Integração com aplicações externas
 
-Instale o wheel gerado por `uv build`, ou use `pip install -e /caminho/monitor-orchestrator`
-no ambiente do Orchestrator. A API e o SDK precisam acessar o mesmo diretório de eventos.
+O monitor armazena e consulta eventos; ele não descobre automaticamente as etapas de outra
+aplicação nem lê seus logs comuns. **A aplicação produtora precisa registrar os eventos durante
+seu próprio processamento.** Há duas formas:
+
+| Forma | O que implementar na aplicação externa | Acesso ao diretório |
+|---|---|---|
+| SDK Python | Instalar este pacote e chamar `ProcessingLogger` em cada etapa | Aplicação e monitor acessam os mesmos arquivos, com permissão de escrita e locks compatíveis |
+| API REST | Enviar JSON para `POST /events` em cada etapa, usando qualquer linguagem | Só o monitor precisa acessar o diretório; a aplicação precisa alcançar a API |
+
+O nome do repositório/distribuição `monitor-orchestrator` e o import `monitor_orchestrator`
+são mantidos por compatibilidade. Não existe dependência de um Orchestrator ou do n8n.
+
+### SDK Python: gravação direta no diretório do monitor
+
+1. No **ambiente Python da aplicação externa** (Python >=3.12), instale o pacote:
+
+   ```bash
+   python -m pip install /caminho/monitor-orchestrator
+   # Alternativa: instalar o arquivo .whl produzido por uv build neste repositório.
+   ```
+
+2. Configure o monitor para ler um diretório absoluto, por exemplo
+   `MONITOR_LOG_DIR=/srv/monitor/events`. Na aplicação externa, passe esse mesmo diretório
+   como `log_dir`. Se usar containers/montagens, os caminhos podem ser diferentes, mas devem
+   apontar para os **mesmos arquivos físicos**. Apenas copiar o SDK não compartilha os eventos.
+   O usuário do processo precisa criar/gravar arquivos nesse diretório. Para máquinas/nodes
+   distintos, prefira a API; escrita compartilhada exige validar os locks no filesystem real.
+
+3. No código da aplicação, crie um `ProcessingLogger` **por execução**, registre início,
+   etapas e um encerramento. Não escreva JSONL manualmente: o SDK cuida de locks,
+   IDs de evento, sequência e cursor global usados pela API.
+
+Exemplo completo para adaptar à função que realiza seu processamento:
 
 ```python
+import os
+from uuid import uuid4
+
 from monitor_orchestrator import ProcessingLogger
 
-monitor = ProcessingLogger(
-    chat_id=chat_id,
-    user_id=user_id,
-    message_id=assistant_message_id,
-    request_id=request_id,  # gerado pelo n8n antes de chamar o Orchestrator
-    log_dir="/prj/pcmrnbio2/sabia.pcmrnbio2/github/monitor-orchestrator/data/processing",
-)
-monitor.start("Pergunta recebida")
-try:
-    monitor.progress("search", "Buscando documentos relevantes")
-    # ... processamento real ...
-    monitor.progress("model", "Gerando resposta")
-    # ... chamada real ao modelo ...
-except Exception:
-    monitor.fail("Não foi possível gerar a resposta")
-    raise
-else:
-    monitor.complete("Resposta concluída")
+
+def executar_tarefa():
+    monitor = ProcessingLogger(
+        chat_id="importador-lote-42",
+        user_id="servico-importador",
+        message_id="tarefa-42",
+        request_id=str(uuid4()),
+        log_dir=os.environ["MONITOR_LOG_DIR"],  # /srv/monitor/events
+    )
+    monitor.start("Importação iniciada", application="importador")
+    try:
+        monitor.progress("reading", "Lendo arquivos")
+        # Coloque aqui a leitura real da sua aplicação.
+        monitor.progress("saving", "Salvando resultados")
+        # Coloque aqui a gravação real da sua aplicação.
+    except Exception:
+        monitor.fail("Não foi possível concluir a importação")
+        raise
+    else:
+        monitor.complete("Importação concluída")
+    return monitor.request_id
 ```
 
-Métodos: `start`, `progress`, `complete`, `fail`, `cancel`, contexto `step`.
-O exemplo executável está em `examples/orchestrator_integration.py`.
-`step` registra início/fim e duração; em exceção, registra falha terminal e relança.
-Não chame `fail` novamente no mesmo tratamento se usar `step`. Cada nova tentativa usa
-outro request_id. Após complete/fail/cancel não são aceitos novos eventos na requisição.
-Um request_id não pode mudar de chat/usuário/mensagem.
+Configure `MONITOR_LOG_DIR` também no ambiente que executa esse exemplo. O SDK não carrega
+`.env` nem lê essa variável automaticamente: o exemplo a lê e passa ao construtor.
+Se `log_dir` for omitido, o SDK usa `./data/processing` relativo ao diretório atual da aplicação,
+o que pode gravar fora do diretório lido pelo monitor.
 
-IDs têm 1 a 128 caracteres: letras, números, hífen ou underscore. O arquivo usa o chat_id
-exatamente, com extensão .log. message_id deve apontar para a mensagem do assistente.
-Em funções async, use `asyncio.to_thread` nas chamadas do SDK para não bloquear o event loop.
-POST `/events` é uma alternativa à gravação direta pelo SDK.
+Ao chamar `start`, o arquivo `/srv/monitor/events/importador-lote-42.log` recebe o primeiro evento.
+Não é necessário iniciar o servidor HTTP dentro da aplicação externa. Inicie o monitor
+separadamente com o mesmo armazenamento e consulte `/requests/<request_id>/progress`
+ou `/chats/importador-lote-42/events` para conferir os registros.
+
+### Identificadores e métodos do SDK
+
+Os campos abaixo continuam obrigatórios, inclusive para aplicações sem chat:
+
+| Campo | Em aplicações de chat | Em outras aplicações |
+|---|---|---|
+| `chat_id` | Conversa | Contexto/lote que agrupa execuções; define o nome do arquivo |
+| `request_id` | Execução da pergunta | ID único de cada execução/tentativa; o SDK gera UUID se omitido |
+| `user_id` | Usuário | Usuário ou identidade do serviço que iniciou a tarefa |
+| `message_id` | Mensagem acompanhada | ID da tarefa/operação no sistema de origem |
+
+Para notificações em chat, use o ID da mensagem do assistente. Em aplicações diferentes,
+esses campos são apenas identificadores de correlação; não é necessário existir um chat.
+Use IDs com prefixo por aplicação para evitar colisões quando vários sistemas compartilham
+o monitor. `metadata.application` identifica a origem para os consumidores, mas não cria
+isolamento de arquivos nem controle de acesso.
+
+Métodos: `start`, `progress(stage, description)`, `complete`, `fail`, `cancel` e contexto `step`.
+Os métodos retornam o evento persistido e aceitam metadados adicionais (exceto `step`).
+`step` registra início/fim e duração; em exceção, registra falha terminal e relança.
+Não chame `fail` novamente no mesmo tratamento se usar `step`.
+Após `complete`/`fail`/`cancel`, não são aceitos novos eventos na execução.
+Um `request_id` não pode mudar de contexto/usuário/mensagem; cada nova tentativa usa outro ID.
+IDs têm 1 a 128 caracteres, começam com letra ou número e permitem hífen e underscore;
+nomes reservados do sistema operacional são rejeitados.
+
+Em funções async, execute as chamadas do SDK com `await asyncio.to_thread(...)` para não
+bloquear o event loop. Falhas de escrita são propagadas: a aplicação decide como tratá-las.
+O exemplo executável está em [examples/application_integration.py](examples/application_integration.py).
+
+### API REST: aplicações sem diretório compartilhado
+
+Não precisa instalar o SDK. Envie os mesmos IDs em todos os eventos de uma execução.
+O monitor grava no próprio `MONITOR_LOG_DIR`, usando as mesmas regras do SDK:
+
+```bash
+curl -X POST http://127.0.0.1:8010/events \
+  -H 'Content-Type: application/json' \
+  -d '{"chat_id":"importador-lote-42","request_id":"execucao-42","user_id":"servico-importador","message_id":"tarefa-42","state":"running","stage":"reading","description":"Lendo arquivos","metadata":{"application":"importador"}}'
+```
+
+Troque o endereço pelo host/túnel acessível pela aplicação. Envie novos eventos `running`
+conforme as etapas avançam e finalize com `completed`, `failed` ou `cancelled`.
+A API gera event_id, cursor, sequência e horário. Repetir um POST cria outro evento:
+a ingestão não tem deduplicação automática. Nenhuma chave de API é exigida.
 
 ## Rotas
 
@@ -97,7 +179,7 @@ POST `/events` é uma alternativa à gravação direta pelo SDK.
 | GET | `/requests/{request_id}/progress` | Último estado e contagem de eventos |
 | GET | `/chats/{chat_id}/events?after=0&limit=100` | Histórico; filtro opcional request_id |
 | GET | `/progress-events?after=0&limit=100` | Feed global ordenado por cursor |
-| GET | `/progress-events?consumer_id=n8n` | Feed a partir da confirmação salva |
+| GET | `/progress-events?consumer_id=meu-consumidor` | Feed a partir da confirmação salva |
 | POST | `/progress-events/ack` | Confirmação cumulativa |
 | GET | `/consumers/{consumer_id}` | Cursor confirmado |
 

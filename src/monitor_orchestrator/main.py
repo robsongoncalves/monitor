@@ -52,10 +52,10 @@ def create_app(
             await demo.shutdown()
 
     app = FastAPI(
-        title="Monitor Orchestrator",
+        title="Monitor de processamentos",
         version="0.1.0",
         lifespan=lifespan,
-        description="Acompanhamento persistido em arquivos JSON Lines por chat.",
+        description="Eventos de aplicações persistidos em JSON Lines por contexto (chat_id).",
     )
     app.state.store = store
     app.state.demo = demo

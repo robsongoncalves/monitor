@@ -1,4 +1,4 @@
-"""Classe a ser chamada diretamente pelo processamento do Orchestrator."""
+"""Registro de eventos incorporável ao processamento de qualquer aplicação Python."""
 
 from contextlib import contextmanager
 from pathlib import Path
