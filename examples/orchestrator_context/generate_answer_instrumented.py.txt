@@ -98,6 +98,7 @@ def generate_answer(request: RAGRequest):
             execution_time_total = time.perf_counter() - start_total
             
             output_data = {
+                "request_id": monitor.request_id,
                 "question": request.user_query,
                 "attached_context": [
                     attachment.model_dump(mode="json", exclude_none=True)

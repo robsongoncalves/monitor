@@ -22,7 +22,10 @@ class RAGRequest(BaseModel):
     chat_id: Identifier
     user_id: Identifier
     message_id: Identifier
-    request_id: Identifier | None = None
+    request_id: Identifier | None = Field(
+        default=None,
+        description="Opcional: omitido ou null gera um UUID por execução, retornado na resposta.",
+    )
     user_query: str = Field(min_length=1)
     retrieval_query: str = ""
     attached_context: str = ""

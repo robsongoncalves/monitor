@@ -1,5 +1,6 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
@@ -94,6 +95,36 @@ def test_example_concurrent_requests(tmp_path, monkeypatch):
             "prepare_response",
             "completed",
         ]
+
+
+@pytest.mark.parametrize("request_fields", [{}, {"request_id": None}, {"request_id": "caller-id"}])
+def test_example_request_id_generated_or_preserved(tmp_path, monkeypatch, request_fields):
+    monkeypatch.setenv("MONITOR_LOG_DIR", str(tmp_path))
+    payload = {
+        "chat_id": "same-chat",
+        "user_id": "same-user",
+        "message_id": "same-message",
+        "user_query": "Pergunta",
+        **request_fields,
+    }
+    with TestClient(app) as client:
+        response = client.post("/generate_answer/", json=payload)
+        assert response.status_code == 200
+        request_id = response.json()["request_id"]
+        if request_fields.get("request_id"):
+            assert request_id == "caller-id"
+        else:
+            assert str(UUID(request_id)) == request_id
+            second = client.post("/generate_answer/", json=payload)
+            assert second.status_code == 200
+            assert second.json()["request_id"] != request_id
+    store = FileEventStore(tmp_path)
+    progress = store.request_progress(request_id)
+    assert progress.chat_id == "same-chat"
+    assert progress.state == "completed"
+    events = store.read_events(chat_id="same-chat", request_id=request_id).events
+    assert len(events) == 8
+    assert {event.request_id for event in events} == {request_id}
 
 
 def test_example_failure(tmp_path, monkeypatch):

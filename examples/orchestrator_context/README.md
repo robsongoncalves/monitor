@@ -29,7 +29,25 @@ curl -X POST http://127.0.0.1:8011/generate_answer/ \
   -d '{"chat_id":"chat-exemplo","user_id":"usuario-exemplo","message_id":"mensagem-exemplo","user_query":"Qual o papel do gene FMR1?"}'
 ```
 
-A resposta inclui `request_id`, gerado pelo SDK se não for informado. Consulte esse ID em
+O corpo recebe `chat_id`, `message_id`, `user_id` e os campos da pergunta.
+`request_id` é opcional: omitido ou `null`, o SDK gera um UUID uma única vez na entrada
+da execução. Se informado, o valor é preservado. Todas as tarefas e eventos usam esse ID.
+Mesmo com chat, mensagem e usuário iguais, duas chamadas sem request_id geram execuções distintas.
+Uma string vazia não é um ID válido.
+
+A resposta inclui o identificador efetivamente usado:
+
+```json
+{
+  "request_id": "UUID-gerado-ou-ID-informado",
+  "question": "Qual o papel do gene FMR1?",
+  "response": "Resposta demonstrativa; nenhum modelo foi chamado."
+}
+```
+
+Acima está um recorte da resposta; os demais campos do exemplo continuam presentes.
+O trecho completo instrumentado também inclui request_id no retorno e no JSON salvo.
+ Consulte esse ID em
 `GET http://127.0.0.1:8010/requests/<request_id>/progress`. O arquivo de eventos é
 `<MONITOR_LOG_DIR>/chat-exemplo.log`. Cada nova execução deve usar novo request_id.
 
