@@ -63,7 +63,7 @@ verify_packages || { echo 'Erro: dependencias ausentes. Use INSTALL_DEPS=1 ou WH
 
 # A execucao a partir do codigo dispensa instalar hatchling/wheel no compute node.
 export PYTHONPATH="$PROJECT_ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
-"$VENV_DIR/bin/python" -c 'import monitor_orchestrator'
+"$VENV_DIR/bin/python" -c 'import monitor'
 if [[ "$INSTALL_ONLY" == 1 ]]; then
   echo 'Ambiente preparado; nenhum servidor iniciado.'
   exit 0
@@ -77,5 +77,5 @@ with socket.socket() as sock:
     sock.bind((sys.argv[1], int(sys.argv[2])))
 PY
 echo "Iniciando monitor em $APP_HOST:$APP_PORT; Swagger: /docs"
-exec "$VENV_DIR/bin/python" -m uvicorn monitor_orchestrator.main:app \
+exec "$VENV_DIR/bin/python" -m uvicorn monitor.main:app \
   --host "$APP_HOST" --port "$APP_PORT" --workers 1

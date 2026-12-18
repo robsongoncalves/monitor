@@ -2,7 +2,7 @@
 
 import os
 
-from monitor_orchestrator import ProcessingLogger
+from monitor import ProcessingLogger
 
 
 def process_task(chat_id: str, user_id: str, message_id: str) -> dict[str, str]:

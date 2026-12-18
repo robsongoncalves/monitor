@@ -4,11 +4,11 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from monitor_orchestrator import FileEventStore, ProcessingLogger
-from monitor_orchestrator.config import Settings
-from monitor_orchestrator.main import create_app
-from monitor_orchestrator.models import EventInput, State
-from monitor_orchestrator.storage import StorageCorruptionError
+from monitor import FileEventStore, ProcessingLogger
+from monitor.config import Settings
+from monitor.main import create_app
+from monitor.models import EventInput, State
+from monitor.storage import StorageCorruptionError
 
 
 def make_logger(path, request_id="request-1", chat_id="chat-1"):

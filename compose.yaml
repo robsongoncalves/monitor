@@ -1,5 +1,5 @@
 services:
-  monitor-orchestrator:
+  monitor:
     build:
       context: .
       dockerfile: Dockerfile
@@ -21,4 +21,4 @@ services:
 
 volumes:
   processing_logs:
-    name: ${MONITOR_VOLUME_NAME:-monitor_orchestrator_logs}
+    name: ${MONITOR_VOLUME_NAME:-monitor_logs}

@@ -16,15 +16,15 @@ Consulte [o guia de implantação](docs/santos-dumont.md). No login com acesso a
 
 ```bash
 cd /prj/pcmrnbio2/sabia.pcmrnbio2/github
-git clone https://github.com/robsongoncalves/monitor-orchestrator.git
-cd monitor-orchestrator
+git clone https://github.com/robsongoncalves/monitor.git
+cd monitor
 bash deploy_sdumont.sh --update-only
 ```
 
 No compute node já alocado:
 
 ```bash
-cd /prj/pcmrnbio2/sabia.pcmrnbio2/github/monitor-orchestrator
+cd /prj/pcmrnbio2/sabia.pcmrnbio2/github/monitor
 bash deploy_sdumont.sh --no-pull --port 8010
 ```
 
@@ -42,7 +42,7 @@ Execução local no Windows:
 
 ```powershell
 uv sync --python 3.12
-uv run uvicorn monitor_orchestrator.main:app --host 127.0.0.1 --port 8010
+uv run uvicorn monitor.main:app --host 127.0.0.1 --port 8010
 ```
 
 Swagger: `/docs`; ReDoc: `/redoc`; OpenAPI: `/openapi.json`; saúde: `/health`.
@@ -59,15 +59,14 @@ seu próprio processamento.** Há duas formas:
 | SDK Python | Instalar este pacote e chamar `ProcessingLogger` em cada etapa | Aplicação e monitor acessam os mesmos arquivos, com permissão de escrita e locks compatíveis |
 | API REST | Enviar JSON para `POST /events` em cada etapa, usando qualquer linguagem | Só o monitor precisa acessar o diretório; a aplicação precisa alcançar a API |
 
-O nome do repositório/distribuição `monitor-orchestrator` e o import `monitor_orchestrator`
-são mantidos por compatibilidade. Não existe dependência de um Orchestrator ou do n8n.
+O pacote Python e o repositório se chamam `monitor`. Não existe dependência de um Orchestrator ou do n8n.
 
 ### SDK Python: gravação direta no diretório do monitor
 
 1. No **ambiente Python da aplicação externa** (Python >=3.12), instale o pacote:
 
    ```bash
-   python -m pip install /caminho/monitor-orchestrator
+   python -m pip install /caminho/monitor
    # Alternativa: instalar o arquivo .whl produzido por uv build neste repositório.
    ```
 
@@ -88,7 +87,7 @@ Exemplo completo para adaptar à função que realiza seu processamento:
 import os
 from uuid import uuid4
 
-from monitor_orchestrator import ProcessingLogger
+from monitor import ProcessingLogger
 
 
 def executar_tarefa():
@@ -241,3 +240,15 @@ Dependências fixadas em requirements.lock, exportadas de uv.lock. Para atualiza
 uv lock
 uv export --locked --no-dev --no-emit-project --output-file requirements.lock
 ```
+
+## Atualizar uma instalação anterior ao nome monitor
+
+O import passa a ser `from monitor import ProcessingLogger` e o comando da API passa a ser
+`uvicorn monitor.main:app`. Reinstale o pacote no ambiente das aplicações que usam o SDK.
+Atualize o remote com `git remote set-url origin https://github.com/robsongoncalves/monitor.git`.
+A pasta do checkout existente pode manter o nome antigo; os scripts inferem seu diretório.
+Mantenha `MONITOR_LOG_DIR` apontando para os eventos existentes, inclusive se renomear a pasta.
+
+Em instalações Docker anteriores, mantenha `MONITOR_VOLUME_NAME=monitor_orchestrator_logs`
+para reutilizar o volume existente. O novo serviço Compose se chama `monitor`: pare o serviço
+antigo antes de subir o novo na mesma porta. Não exclua os volumes de eventos.

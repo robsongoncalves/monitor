@@ -1,5 +1,5 @@
 # Override opcional para testes locais com Docker.
 services:
-  monitor-orchestrator:
+  monitor:
     ports:
       - "127.0.0.1:8010:8010"

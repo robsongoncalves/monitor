@@ -15,8 +15,8 @@ o cluster pode encerrar o serviço.
 
 ```bash
 cd /prj/pcmrnbio2/sabia.pcmrnbio2/github
-git clone https://github.com/robsongoncalves/monitor-orchestrator.git
-cd monitor-orchestrator
+git clone https://github.com/robsongoncalves/monitor.git
+cd monitor
 bash deploy_sdumont.sh --update-only
 ```
 
@@ -27,7 +27,7 @@ O pull é fast-forward e recusa alterações locais rastreadas; não faz reset n
 ## 2. Iniciar no compute node alocado
 
 ```bash
-cd /prj/pcmrnbio2/sabia.pcmrnbio2/github/monitor-orchestrator
+cd /prj/pcmrnbio2/sabia.pcmrnbio2/github/monitor
 bash deploy_sdumont.sh --no-pull --port 8010
 ```
 

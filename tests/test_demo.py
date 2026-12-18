@@ -2,9 +2,9 @@ import time
 
 from fastapi.testclient import TestClient
 
-from monitor_orchestrator.config import Settings
-from monitor_orchestrator.main import create_app
-from monitor_orchestrator.storage import FileEventStore
+from monitor.config import Settings
+from monitor.main import create_app
+from monitor.storage import FileEventStore
 
 
 def test_demo_returns_before_completion_and_allows_polling(tmp_path):

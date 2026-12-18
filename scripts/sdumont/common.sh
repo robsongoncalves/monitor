@@ -71,6 +71,7 @@ is_monitor_process() {
   [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null || return 1
   args="$(tr '\0' ' ' 2>/dev/null < "/proc/$pid/cmdline")" || return 1
   cwd="$(readlink "/proc/$pid/cwd" 2>/dev/null || true)"
-  [[ "$args" == *"-m uvicorn monitor_orchestrator.main:app"* &&
+  [[ ( "$args" == *"-m uvicorn monitor.main:app"* ||
+       "$args" == *"-m uvicorn monitor_orchestrator.main:app"* ) &&
      "$args " == *"--port $APP_PORT "* && "$cwd" == "$PROJECT_ROOT" ]]
 }
